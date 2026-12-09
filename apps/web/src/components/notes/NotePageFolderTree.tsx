@@ -87,9 +87,7 @@ function holdDrawerInert(
 
 const treeRowClass =
   "flex min-h-8 w-full items-center gap-1.5 border-0 py-0.5 pr-2 text-left text-[0.8125rem] leading-5 hover:bg-fill focus-visible:-outline-offset-2";
-// 1280px keeps the desktop rail where the tests and the 16px layout expect it.
-// 76.25rem keeps a 15rem rail (13rem + 2rem gap) inside the gutter of the
-// 46rem column when the root font is larger than 16px.
+// Leave room for the rail beside the 46rem column, including at larger font sizes.
 const RAIL_QUERY = "(min-width: 1280px) and (min-width: 76.25rem)";
 type NavigationProps = {
   note: Note;
@@ -198,7 +196,7 @@ export function NotePageFolderTree({
             inert={!open}
             ref={slideRef}
           >
-            <div className="pointer-events-auto sticky top-[var(--header-height)] mr-8 flex h-[calc(var(--app-height,100dvh)-var(--header-height))] w-52 flex-col self-start">
+            <div className="pointer-events-auto sticky top-[var(--header-height)] mx-8 flex h-[calc(var(--app-height,100dvh)-var(--header-height))] max-w-104 min-w-0 flex-1 flex-col self-start">
               {panel}
             </div>
           </div>
@@ -717,7 +715,7 @@ function SidebarEntries({
     rootId,
   ]);
   return (
-    <ul className="m-0 list-none p-0">
+    <ul className={cn("m-0 list-none py-0", onClose ? "px-0" : "px-1")}>
       <TreeEntries
         depth={0}
         entries={page.entries}
@@ -725,7 +723,7 @@ function SidebarEntries({
           currentNoteId: note.id,
           folders,
           onClose,
-          rowClass: cn(treeRowClass, !onClose && "mx-1 rounded-full"),
+          rowClass: cn(treeRowClass, !onClose && "rounded-full"),
         }}
       />
       {page.nextCursor && (
@@ -745,7 +743,7 @@ function SidebarEntries({
 }
 
 function treeIndent(depth: number) {
-  return { paddingLeft: `${0.75 + depth * 0.7}rem` };
+  return { paddingLeft: `min(${0.75 + depth * 0.7}rem, 45%)` };
 }
 
 type SidebarTree = {

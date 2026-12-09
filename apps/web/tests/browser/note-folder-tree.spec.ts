@@ -378,6 +378,130 @@ test("shared drive notes use the same folder listing", async ({ page }) => {
   await expect(tree.getByRole("link", { name: "別の共有メモ" })).toBeVisible();
 });
 
+for (const { width, height, railWidth } of [
+  { height: 844, railWidth: null, width: 390 },
+  { height: 800, railWidth: 208, width: 1280 },
+  { height: 900, railWidth: 288, width: 1440 },
+  { height: 1080, railWidth: 416, width: 1920 },
+  { height: 1440, railWidth: 416, width: 2560 },
+]) {
+  test(`folder list width and truncated names at ${width}px`, async ({
+    page,
+  }) => {
+    await mockApp(page);
+    const name =
+      "プロジェクト資料と過去のリリースに関する設計レビュー・振り返りのアーカイブ";
+    const title =
+      "プロジェクトの設計レビューと次回リリースまでに各チームで確認しておきたい事項";
+    const listing = childrenByFolder["f-meetings"];
+    await page.route("**/api/folders/f-meetings/children", (route) =>
+      route.fulfill({
+        headers,
+        json: {
+          ...listing,
+          entries: [
+            ...listing.entries,
+            {
+              id: "long-folder",
+              name,
+              parentId: "f-meetings",
+              type: "folder",
+              updatedAt: 1,
+            },
+            { id: "long-note", title, type: "note", updatedAt: 1 },
+          ],
+        },
+      }),
+    );
+    await page.setViewportSize({ height, width });
+    await page.goto("/n/n-minutes");
+    const article = page.locator("article");
+    await expect(article).toBeVisible();
+    const before = await article.boundingBox();
+    await folderToggle(page).click();
+    const panel = page.getByRole(
+      railWidth === null ? "dialog" : "complementary",
+      { name: "フォルダ" },
+    );
+    const labels = [
+      panel.getByRole("button", { name: `${name} を展開` }).getByText(name),
+      panel.getByRole("link", { name: title }).getByText(title),
+    ];
+    for (const label of labels) {
+      await expect(label).toHaveCSS("text-overflow", "ellipsis");
+      await expect(label).toHaveCSS("white-space", "nowrap");
+      await expect(label).toHaveCSS("overflow-x", "hidden");
+      expect(
+        await label.evaluate((node) => node.scrollWidth > node.clientWidth),
+      ).toBe(true);
+    }
+    const scroller = panel.locator("[data-note-tree-scroll]");
+    expect(
+      await scroller.evaluate((node) => node.scrollWidth - node.clientWidth),
+    ).toBe(0);
+    await capture(page, `folder-width-capped-${width}`);
+    if (railWidth !== null) {
+      await expect(panel).toHaveCSS("width", `${railWidth}px`);
+      stayedPut(before, await article.boundingBox());
+      await expectNoteColumnHoldsCrumbs(page);
+    }
+  });
+}
+
+test("deep folders and unbroken folder names fit on a phone", async ({
+  page,
+}) => {
+  await mockApp(page);
+  const crumbs = Array.from({ length: 26 }, (_, i) => ({
+    id: `level-${i}`,
+    name: i === 0 ? "project".repeat(18) : `第${i}階層`,
+  }));
+  await page.route("**/api/notes/n-minutes", (route) =>
+    route.fulfill({
+      headers,
+      json: { ...minutes, crumbs, folderId: crumbs.at(-1)?.id },
+    }),
+  );
+  await page.route("**/api/folders/*/children", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-2) ?? "";
+    const next = crumbs[crumbs.findIndex((crumb) => crumb.id === id) + 1];
+    return route.fulfill({
+      headers,
+      json: children({ id, name: "マイドライブ", path: [] }, [
+        next
+          ? { ...next, parentId: id, type: "folder", updatedAt: 1 }
+          : {
+              id: minutes.id,
+              title: minutes.title,
+              type: "note",
+              updatedAt: 1,
+            },
+      ]),
+    });
+  });
+  await page.setViewportSize({ height: 844, width: 320 });
+  await page.goto("/n/n-minutes");
+  const crumb = page.getByRole("link", { name: crumbs[0].name });
+  await expect(crumb).toBeVisible();
+  expect
+    .soft(await crumb.evaluate((node) => node.getBoundingClientRect().right))
+    .toBeLessThanOrEqual(320);
+  await folderToggle(page).click();
+  const scroller = page.locator("[data-note-tree-scroll]");
+  const current = scroller
+    .getByRole("link", { name: "定例" })
+    .getByText("定例");
+  await expect(current).toBeAttached();
+  expect
+    .soft(
+      await scroller.evaluate((node) => node.scrollWidth - node.clientWidth),
+    )
+    .toBe(0);
+  expect
+    .soft(await current.evaluate((node) => node.clientWidth))
+    .toBeGreaterThan(24);
+});
+
 test("a privately shared note does not reveal its folder or siblings", async ({
   page,
 }) => {
