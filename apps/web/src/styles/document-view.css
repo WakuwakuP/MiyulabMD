@@ -83,8 +83,8 @@
   padding-top: 0.75rem;
 }
 
-/* The rail sits in the gutter of the 46rem column. Full-bleed editors
-   otherwise continue under that gutter, so keep their surface clear. */
+/* The rail sits in the gutter of the 46rem column. Source and split
+   fill that gutter, so keep their surface clear. Rich stays centered. */
 [data-note-tree-rail] .note-editor-surface {
   padding-left: max(0px, calc((100% - 46rem) / 2));
 }

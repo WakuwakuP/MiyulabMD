@@ -342,7 +342,9 @@ function EditorWorkspace({
       <div
         className={cn(
           "relative",
-          usesInternalScroll && "note-editor-surface min-h-0 flex-1",
+          usesInternalScroll && "min-h-0 flex-1",
+          (viewMode === "source" || viewMode === "split") &&
+            "note-editor-surface",
         )}
       >
         <div className={editorGridClass(viewMode, usesInternalScroll, cn)}>
