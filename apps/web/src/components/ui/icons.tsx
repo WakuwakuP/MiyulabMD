@@ -12,6 +12,7 @@ import {
   LockOpen,
   Monitor,
   Moon,
+  PanelLeft,
   Pencil,
   Plus,
   RefreshCw,
@@ -67,6 +68,10 @@ export function MoreIcon({ className }: IconProps) {
   return (
     <EllipsisVertical aria-hidden={true} className={cn("size-5", className)} />
   );
+}
+
+export function PanelLeftIcon({ className }: IconProps) {
+  return <PanelLeft aria-hidden={true} className={cn("size-4", className)} />;
 }
 
 export function FolderOutlineIcon({ className }: IconProps) {

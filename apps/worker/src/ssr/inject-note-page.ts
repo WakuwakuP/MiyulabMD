@@ -36,7 +36,7 @@ function ssrFolderCrumbsHtml(
       `<a href="${escapeHtml(folderUrl(crumb.id))}">${escapeHtml(crumb.name)}</a>`,
     );
   }
-  return `<nav aria-label="フォルダ" class="ssr-folder-crumbs">${parts.join("")}</nav>`;
+  return `<div class="document-view-shell note-crumb-shell"><nav aria-label="フォルダ" class="ssr-folder-crumbs note-crumb-track">${parts.join("")}</nav></div>`;
 }
 
 export function injectNotePage(
