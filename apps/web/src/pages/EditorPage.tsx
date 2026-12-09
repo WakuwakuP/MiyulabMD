@@ -263,6 +263,17 @@ function EditorShareDialog({
   );
 }
 
+function editorSurfaceClass(
+  viewMode: EditorMode,
+  usesInternalScroll: boolean,
+): string {
+  return cn(
+    "relative",
+    usesInternalScroll && "min-h-0 flex-1",
+    (viewMode === "source" || viewMode === "split") && "note-editor-surface",
+  );
+}
+
 function EditorWorkspace({
   note,
   markdown,
@@ -339,14 +350,7 @@ function EditorWorkspace({
       {saveError && <ErrorText className="px-5 py-4">{saveError}</ErrorText>}
       {articleSource && <ArticleFrontmatterAlert issues={articleIssues} />}
       {(showSource || showRich) && <TabIndentHint />}
-      <div
-        className={cn(
-          "relative",
-          usesInternalScroll && "min-h-0 flex-1",
-          (viewMode === "source" || viewMode === "split") &&
-            "note-editor-surface",
-        )}
-      >
+      <div className={editorSurfaceClass(viewMode, usesInternalScroll)}>
         <div className={editorGridClass(viewMode, usesInternalScroll, cn)}>
           {showSource && (
             <EditorSourcePane
