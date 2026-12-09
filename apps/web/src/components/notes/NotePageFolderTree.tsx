@@ -50,6 +50,40 @@ import { FolderBreadcrumbs } from "./FolderBreadcrumbs.tsx";
 
 const NOTE_FOLDER_TREE_ID = "note-folder-tree";
 
+function holdDrawerInert(
+  section: Element | null,
+  drawer: HTMLElement | null,
+  backdrop: HTMLElement | null,
+): () => void {
+  const spared = new Set<Node>();
+  if (drawer) {
+    spared.add(drawer);
+  }
+  if (backdrop) {
+    spared.add(backdrop);
+  }
+  const targets: HTMLElement[] = [];
+  const header = document.querySelector("header");
+  if (header instanceof HTMLElement) {
+    targets.push(header);
+  }
+  if (section) {
+    for (const child of section.children) {
+      if (!spared.has(child) && child instanceof HTMLElement) {
+        targets.push(child);
+      }
+    }
+  }
+  for (const node of targets) {
+    node.inert = true;
+  }
+  return () => {
+    for (const node of targets) {
+      node.inert = false;
+    }
+  };
+}
+
 const treeRowClass =
   "flex min-h-8 w-full items-center gap-1.5 border-0 py-0.5 pr-2 text-left text-[0.8125rem] leading-5 hover:bg-fill focus-visible:-outline-offset-2";
 const RAIL_QUERY = "(min-width: 1280px)";
@@ -75,6 +109,7 @@ export function NotePageFolderTree({
   );
   const buttonRef = useRef<HTMLButtonElement>(null);
   const slideRef = useRef<HTMLDivElement>(null);
+  const backdropRef = useRef<HTMLButtonElement>(null);
   const [retainedLayout, setRetainedLayout] = useState<boolean | null>(null);
   useLayoutEffect(() => {
     if (open) {
@@ -117,6 +152,24 @@ export function NotePageFolderTree({
     () => setLayout({ open: false, rail: false }),
     [],
   );
+  useLayoutEffect(() => {
+    const section = buttonRef.current?.closest("section");
+    if (!(section instanceof HTMLElement)) {
+      return;
+    }
+    section.toggleAttribute("data-note-tree-rail", rail && open);
+    return () => section.removeAttribute("data-note-tree-rail");
+  }, [open, rail]);
+  useLayoutEffect(() => {
+    if (rail || !open) {
+      return;
+    }
+    return holdDrawerInert(
+      buttonRef.current?.closest("section") ?? null,
+      slideRef.current,
+      backdropRef.current,
+    );
+  }, [open, rail]);
   function toggle() {
     if (rail) {
       writeNoteFolderTreeOpen(!open);
@@ -185,6 +238,7 @@ export function NotePageFolderTree({
             )}
             inert={!open}
             onClick={closeDrawer}
+            ref={backdropRef}
             type="button"
           />
           <div

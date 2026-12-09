@@ -339,7 +339,12 @@ function EditorWorkspace({
       {saveError && <ErrorText className="px-5 py-4">{saveError}</ErrorText>}
       {articleSource && <ArticleFrontmatterAlert issues={articleIssues} />}
       {(showSource || showRich) && <TabIndentHint />}
-      <div className={cn("relative", usesInternalScroll && "min-h-0 flex-1")}>
+      <div
+        className={cn(
+          "relative",
+          usesInternalScroll && "note-editor-surface min-h-0 flex-1",
+        )}
+      >
         <div className={editorGridClass(viewMode, usesInternalScroll, cn)}>
           {showSource && (
             <EditorSourcePane

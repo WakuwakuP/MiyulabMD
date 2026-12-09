@@ -83,6 +83,12 @@
   padding-top: 0.75rem;
 }
 
+/* The rail sits in the gutter of the 46rem column. Full-bleed editors
+   otherwise continue under that gutter, so keep their surface clear. */
+[data-note-tree-rail] .note-editor-surface {
+  padding-left: max(0px, calc((100% - 46rem) / 2));
+}
+
 /* Breadcrumbs sit on their own row, so the column does not need a page inset. */
 #ssr-preview .document-view-column,
 [data-layout="editor"] .document-view-column {
