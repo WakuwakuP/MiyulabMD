@@ -352,6 +352,14 @@ test("note page folder tree navigates without leaving the article", async ({
   stayedPut(beforeToggle, await folderToggle(page).boundingBox());
   await expect(page.getByText("画面の仕様。")).toBeVisible();
   await capture(page, "desktop-tree-closed");
+
+  await page.goto("/n/n-minutes?mode=edit");
+  await folderToggle(page).click();
+  await page
+    .getByRole("complementary", { name: "フォルダ" })
+    .getByRole("link", { name: "仕様書" })
+    .click();
+  await expect(page).toHaveURL(/\/n\/n-spec\?mode=edit$/);
 });
 
 test("shared drive notes use the same folder listing", async ({ page }) => {

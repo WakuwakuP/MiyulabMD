@@ -13,7 +13,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 
 import {
   type ApiResult,
@@ -29,6 +29,7 @@ import {
   type NoteTreeAnchor,
   nextFocusId,
   noteTreeAnchor,
+  noteTreeHref,
   readNoteFolderTreeOpen,
   sortTreeEntries,
   writeNoteFolderTreeOpen,
@@ -86,7 +87,10 @@ function holdDrawerInert(
 
 const treeRowClass =
   "flex min-h-8 w-full items-center gap-1.5 border-0 py-0.5 pr-2 text-left text-[0.8125rem] leading-5 hover:bg-fill focus-visible:-outline-offset-2";
-const RAIL_QUERY = "(min-width: 1280px)";
+// 1280px keeps the desktop rail where the tests and the 16px layout expect it.
+// 76.25rem keeps a 15rem rail (13rem + 2rem gap) inside the gutter of the
+// 46rem column when the root font is larger than 16px.
+const RAIL_QUERY = "(min-width: 1280px) and (min-width: 76.25rem)";
 type NavigationProps = {
   note: Note;
   showRootCrumb: boolean;
@@ -779,6 +783,8 @@ function TreeEntries({
   entries: FolderEntry[];
 }) {
   const { currentNoteId, onClose } = tree;
+  const [searchParams] = useSearchParams();
+  const mode = searchParams.get("mode");
   return sortTreeEntries(entries).map((entry) =>
     entry.type === "folder" ? (
       <FolderBranch
@@ -800,7 +806,7 @@ function TreeEntries({
           onPointerEnter={() => prefetchNote(entry.id)}
           ref={entry.id === currentNoteId ? scrollToCurrentNote : undefined}
           style={treeIndent(depth)}
-          to={`/n/${entry.id}`}
+          to={noteTreeHref(entry.id, mode)}
         >
           <span aria-hidden={true} className="w-3.5 shrink-0" />
           <span className="grid size-4 shrink-0 place-items-center [&_svg]:size-4">

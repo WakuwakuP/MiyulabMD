@@ -79,6 +79,11 @@ export function nextFocusId(
   return path[index + 1] ?? noteId;
 }
 
+/** Keep edit mode when opening another note. A line number belongs to one note. */
+export function noteTreeHref(noteId: string, mode: string | null): string {
+  return mode === "edit" ? `/n/${noteId}?mode=edit` : `/n/${noteId}`;
+}
+
 const TREE_OPEN_KEY = "miyulabmd:note-folder-tree";
 
 export function readNoteFolderTreeOpen(): boolean {

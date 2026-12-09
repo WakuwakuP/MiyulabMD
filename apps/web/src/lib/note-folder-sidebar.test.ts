@@ -6,6 +6,7 @@ import {
   folderFocusPath,
   nextFocusId,
   noteTreeAnchor,
+  noteTreeHref,
   readNoteFolderTreeOpen,
   sortTreeEntries,
   writeNoteFolderTreeOpen,
@@ -121,6 +122,12 @@ test("nextFocusId names the row a listing must load to reach the open note", () 
   );
   assert.equal(nextFocusId("root", "root", [], "root", "n-root"), "n-root");
   assert.equal(nextFocusId("other", "root", crumbs, "f-2024", "n-child"), null);
+});
+
+test("noteTreeHref keeps edit mode and drops a line number", () => {
+  assert.equal(noteTreeHref("n-spec", "edit"), "/n/n-spec?mode=edit");
+  assert.equal(noteTreeHref("n-spec", null), "/n/n-spec");
+  assert.equal(noteTreeHref("n-spec", "preview"), "/n/n-spec");
 });
 
 test("note folder tree open state round-trips through localStorage", () => {
