@@ -52,35 +52,35 @@ import { FolderBreadcrumbs } from "./FolderBreadcrumbs.tsx";
 const NOTE_FOLDER_TREE_ID = "note-folder-tree";
 
 function holdDrawerInert(
-  section: Element | null,
   drawer: HTMLElement | null,
   backdrop: HTMLElement | null,
 ): () => void {
-  const spared = new Set<Node>();
-  if (drawer) {
-    spared.add(drawer);
-  }
-  if (backdrop) {
-    spared.add(backdrop);
+  if (!drawer) {
+    return () => undefined;
   }
   const targets: HTMLElement[] = [];
-  const header = document.querySelector("header");
-  if (header instanceof HTMLElement) {
-    targets.push(header);
-  }
-  if (section) {
-    for (const child of section.children) {
-      if (!spared.has(child) && child instanceof HTMLElement) {
+  let node: HTMLElement | null = drawer;
+  while (node && node !== document.body) {
+    const parent: HTMLElement | null = node.parentElement;
+    if (!parent) {
+      break;
+    }
+    for (const child of parent.children) {
+      if (
+        child !== node &&
+        child !== backdrop &&
+        child instanceof HTMLElement &&
+        !child.inert
+      ) {
+        child.inert = true;
         targets.push(child);
       }
     }
-  }
-  for (const node of targets) {
-    node.inert = true;
+    node = parent;
   }
   return () => {
-    for (const node of targets) {
-      node.inert = false;
+    for (const target of targets) {
+      target.inert = false;
     }
   };
 }
@@ -168,11 +168,7 @@ export function NotePageFolderTree({
     if (rail || !open) {
       return;
     }
-    return holdDrawerInert(
-      buttonRef.current?.closest("section") ?? null,
-      slideRef.current,
-      backdropRef.current,
-    );
+    return holdDrawerInert(slideRef.current, backdropRef.current);
   }, [open, rail]);
   function toggle() {
     if (rail) {
@@ -237,7 +233,7 @@ export function NotePageFolderTree({
             aria-hidden={!open}
             aria-label="背景をクリックしてフォルダ一覧を閉じる"
             className={cn(
-              "fixed inset-x-0 bottom-0 top-[var(--header-height)] z-50 cursor-default border-0 bg-overlay/35 transition-opacity duration-200 ease-out motion-reduce:transition-none",
+              "fixed inset-0 z-50 cursor-default border-0 bg-overlay/35 transition-opacity duration-200 ease-out motion-reduce:transition-none",
               !open && "pointer-events-none opacity-0",
             )}
             inert={!open}
