@@ -4,6 +4,7 @@ import type { FolderEntry } from "@miyulabmd/shared";
 
 import {
   folderFocusPath,
+  nextFocusId,
   noteTreeAnchor,
   readNoteFolderTreeOpen,
   sortTreeEntries,
@@ -102,6 +103,24 @@ test("folderFocusPath expands down to the open note and skips the root", () => {
   );
   assert.deepEqual(folderFocusPath("root", [], "root"), []);
   assert.deepEqual(folderFocusPath("root", [], null), []);
+});
+
+test("nextFocusId names the row a listing must load to reach the open note", () => {
+  const crumbs = [{ id: "f-meetings" }, { id: "f-2024" }];
+  assert.equal(
+    nextFocusId("root", "root", crumbs, "f-2024", "n-child"),
+    "f-meetings",
+  );
+  assert.equal(
+    nextFocusId("f-meetings", "root", crumbs, "f-2024", "n-child"),
+    "f-2024",
+  );
+  assert.equal(
+    nextFocusId("f-2024", "root", crumbs, "f-2024", "n-child"),
+    "n-child",
+  );
+  assert.equal(nextFocusId("root", "root", [], "root", "n-root"), "n-root");
+  assert.equal(nextFocusId("other", "root", crumbs, "f-2024", "n-child"), null);
 });
 
 test("note folder tree open state round-trips through localStorage", () => {

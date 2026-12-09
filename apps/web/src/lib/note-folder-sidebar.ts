@@ -56,6 +56,29 @@ export function folderFocusPath(
   return ids.filter((id) => id !== rootId);
 }
 
+/**
+ * The row this listing must contain before the open note can be reached.
+ * The drive root needs the first folder on the path. A folder on the path
+ * needs the next folder, or the note itself when it is the note's folder.
+ */
+export function nextFocusId(
+  listingFolderId: string,
+  rootId: string,
+  crumbs: readonly { id: string }[],
+  folderId: string | null,
+  noteId: string,
+): string | null {
+  const path = folderFocusPath(rootId, crumbs, folderId);
+  if (listingFolderId === rootId) {
+    return path[0] ?? noteId;
+  }
+  const index = path.indexOf(listingFolderId);
+  if (index < 0) {
+    return null;
+  }
+  return path[index + 1] ?? noteId;
+}
+
 const TREE_OPEN_KEY = "miyulabmd:note-folder-tree";
 
 export function readNoteFolderTreeOpen(): boolean {

@@ -27,6 +27,7 @@ import { prefetchNote } from "../../lib/note-cache.ts";
 import {
   folderFocusPath,
   type NoteTreeAnchor,
+  nextFocusId,
   noteTreeAnchor,
   readNoteFolderTreeOpen,
   sortTreeEntries,
@@ -144,7 +145,7 @@ export function NotePageFolderTree({
             inert={!open}
             ref={slideRef}
           >
-            <div className="pointer-events-auto mr-8 flex w-52 flex-col">
+            <div className="pointer-events-auto sticky top-[var(--header-height)] mr-8 flex h-[calc(var(--app-height,100dvh)-var(--header-height))] w-52 flex-col self-start">
               {panel}
             </div>
           </div>
@@ -242,7 +243,7 @@ function FolderPanel({
     document.addEventListener("keydown", onKey);
     return () => {
       document.removeEventListener("keydown", onKey);
-      returnFocusRef.current?.focus();
+      returnFocusRef.current?.focus({ preventScroll: true });
     };
   }, [onClose, open, returnFocusRef]);
 
@@ -325,7 +326,7 @@ function VisibleFolder({
           {closeButton}
         </div>
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto">
+      <div className="min-h-0 flex-1 overflow-y-auto" data-note-tree-scroll="">
         <FolderListing
           note={note}
           onClose={onClose}
@@ -524,6 +525,80 @@ function mergeEntries(
   ];
 }
 
+const MAX_FOCUS_PAGES = 8;
+
+function takeCursor(seen: Set<string>, key: string, cursor: string): boolean {
+  const prefix = `${key}:`;
+  const token = `${prefix}${cursor}`;
+  if (seen.has(token)) {
+    return false;
+  }
+  let count = 0;
+  for (const item of seen) {
+    if (item.startsWith(prefix)) {
+      count += 1;
+    }
+  }
+  if (count >= MAX_FOCUS_PAGES) {
+    return false;
+  }
+  seen.add(token);
+  return true;
+}
+
+function followUntilVisible({
+  crumbs,
+  expansions,
+  folderId,
+  followed,
+  loadMore,
+  noteId,
+  onLoadMore,
+  page,
+  pendingMore,
+  rootId,
+}: {
+  crumbs: readonly { id: string }[];
+  expansions: ReadonlyMap<string, FolderExpansion>;
+  folderId: string | null;
+  followed: Set<string>;
+  loadMore: (id: string) => void;
+  noteId: string;
+  onLoadMore: () => void;
+  page: FolderChildrenResult;
+  pendingMore: boolean;
+  rootId: string;
+}) {
+  const rootTarget = nextFocusId(rootId, rootId, crumbs, folderId, noteId);
+  if (
+    rootTarget &&
+    page.nextCursor &&
+    !pendingMore &&
+    !page.entries.some((entry) => entry.id === rootTarget) &&
+    takeCursor(followed, "root", page.nextCursor)
+  ) {
+    onLoadMore();
+  }
+  for (const id of folderFocusPath(rootId, crumbs, folderId)) {
+    const expansion = expansions.get(id);
+    if (
+      !expansion ||
+      expansion.pending ||
+      expansion.error ||
+      !expansion.nextCursor
+    ) {
+      continue;
+    }
+    const target = nextFocusId(id, rootId, crumbs, folderId, noteId);
+    if (!target || expansion.entries.some((entry) => entry.id === target)) {
+      continue;
+    }
+    if (takeCursor(followed, id, expansion.nextCursor)) {
+      loadMore(id);
+    }
+  }
+}
+
 function SidebarEntries({
   note,
   page,
@@ -551,16 +626,42 @@ function SidebarEntries({
     [viewerId],
   );
   const folders = useFolderExpansions(loadChildren);
-  const { ensureExpanded } = folders;
+  const { ensureExpanded, expansions, loadMore } = folders;
+  const followed = useRef({ key: "", seen: new Set<string>() });
+  const focusKey = `${note.id}:${rootId}`;
+  if (followed.current.key !== focusKey) {
+    followed.current = { key: focusKey, seen: new Set() };
+  }
+  const crumbs = note.crumbs ?? [];
   useEffect(() => {
-    for (const id of folderFocusPath(
-      rootId,
-      note.crumbs ?? [],
-      note.folderId,
-    )) {
+    for (const id of folderFocusPath(rootId, crumbs, note.folderId)) {
       ensureExpanded(id);
     }
-  }, [ensureExpanded, note.crumbs, note.folderId, rootId]);
+  }, [crumbs, ensureExpanded, note.folderId, rootId]);
+  useEffect(() => {
+    followUntilVisible({
+      crumbs,
+      expansions,
+      folderId: note.folderId,
+      followed: followed.current.seen,
+      loadMore,
+      noteId: note.id,
+      onLoadMore,
+      page,
+      pendingMore,
+      rootId,
+    });
+  }, [
+    crumbs,
+    expansions,
+    loadMore,
+    note.folderId,
+    note.id,
+    onLoadMore,
+    page,
+    pendingMore,
+    rootId,
+  ]);
   return (
     <ul className="m-0 list-none p-0">
       <TreeEntries
@@ -601,7 +702,17 @@ type SidebarTree = {
 };
 
 function scrollToCurrentNote(node: HTMLAnchorElement | null) {
-  node?.scrollIntoView({ block: "nearest" });
+  const scroller = node?.closest("[data-note-tree-scroll]");
+  if (!(node && scroller instanceof HTMLElement)) {
+    return;
+  }
+  const row = node.getBoundingClientRect();
+  const box = scroller.getBoundingClientRect();
+  if (row.top < box.top) {
+    scroller.scrollTop -= box.top - row.top;
+  } else if (row.bottom > box.bottom) {
+    scroller.scrollTop += row.bottom - box.bottom;
+  }
 }
 
 function TreeEntries({
