@@ -128,11 +128,12 @@ test("injectNotePage renders discoverable folder crumbs before the article", () 
     { showRootCrumb: true },
   );
   assert.match(html, /aria-label="フォルダ"/);
-  assert.match(html, /class="ssr-folder-crumbs"/);
+  assert.match(html, /class="ssr-folder-crumbs note-crumb-track"/);
+  assert.match(html, /class="document-view-shell note-crumb-shell"/);
   assert.match(html, /href="\/">マイドライブ<\/a>/);
   assert.match(html, /href="\/f\/folder-work">work<\/a>/);
   assert.match(html, /href="\/f\/folder-docs">docs<\/a>/);
-  const crumbsAt = html.indexOf('class="ssr-folder-crumbs"');
+  const crumbsAt = html.indexOf("ssr-folder-crumbs");
   const articleAt = html.indexOf("markdown-preview");
   assert.ok(crumbsAt >= 0 && articleAt > crumbsAt);
 });

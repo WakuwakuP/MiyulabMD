@@ -1,4 +1,6 @@
-.document-column-width {
+.document-column-width,
+.document-view-column,
+.note-crumb-track {
   width: min(100%, 46rem);
 }
 
@@ -17,19 +19,23 @@
 
 .document-view-column {
   box-sizing: border-box;
-  width: min(100%, 46rem);
   min-height: 24rem;
-  padding: 2.5rem 1rem 6rem;
+  padding-block: 2.5rem 6rem;
   margin: 0 auto;
   overflow: visible;
   background: transparent;
   border: 0;
 }
 
+.document-view-column,
+.note-crumb-track {
+  padding-inline: 1rem;
+}
+
 @media (min-width: 640px) {
-  .document-view-column {
-    padding-right: 1.5rem;
-    padding-left: 1.5rem;
+  .document-view-column,
+  .note-crumb-track {
+    padding-inline: 1.5rem;
   }
 }
 
@@ -40,14 +46,25 @@
   background: var(--color-canvas);
 }
 
-/* Align with client FolderBreadcrumbs (mb-3 px-5 pt-3) before React mounts. */
+/* Breadcrumbs share the note column (46rem, same horizontal padding). */
+.note-crumb-shell {
+  padding-top: 0.75rem;
+  padding-bottom: 0;
+}
+
+.note-crumb-track {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+}
+
+/* Align with client FolderBreadcrumbs before React mounts. */
 #ssr-preview .ssr-folder-crumbs {
   display: flex;
   flex-wrap: wrap;
   gap: 0.15rem;
   align-items: center;
-  padding: 0.75rem 1.25rem 0;
-  margin: 0 0 0.75rem;
+  margin: 0;
   font-size: 0.9rem;
 }
 
@@ -56,6 +73,17 @@
   text-decoration: none;
 }
 
-#ssr-preview .document-view-shell {
-  padding-top: 1rem;
+#ssr-preview .document-view-shell,
+[data-layout="editor"] .document-view-shell {
+  padding-top: 0;
+}
+
+[data-layout="editor"] .note-crumb-shell {
+  padding-top: 0.75rem;
+}
+
+/* Breadcrumbs sit on their own row, so the column does not need a page inset. */
+#ssr-preview .document-view-column,
+[data-layout="editor"] .document-view-column {
+  padding-top: 0.75rem;
 }

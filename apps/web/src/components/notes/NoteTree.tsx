@@ -1,5 +1,4 @@
 import type {
-  FolderChildrenResult,
   FolderCrumb,
   FolderEntry,
   FolderEntryNote,
@@ -9,35 +8,26 @@ import type {
 } from "@miyulabmd/shared";
 import { folderUrl, SHARED_PATH } from "@miyulabmd/shared";
 import type { MouseEvent, ReactNode } from "react";
-import { Fragment, useCallback, useEffect, useRef, useState } from "react";
+import { Fragment } from "react";
 import { Link } from "react-router";
-import type { ApiResult } from "../../lib/api.ts";
 import { cn } from "../../lib/cn.ts";
 import {
   decodeTreeDragItem,
   encodeTreeDragItem,
   type TreeDragItem,
 } from "../../lib/dnd.ts";
-import {
-  type ExpansionRequest,
-  expansionRefreshLimit,
-  type FolderExpansion,
-  failFolderExpansion,
-  resolveFolderExpansion,
-  startFolderExpansion,
-} from "../../lib/folder-entries.ts";
+import type { FolderExpansion } from "../../lib/folder-entries.ts";
 import { prefetchFolder } from "../../lib/list-cache.ts";
 import { prefetchNote } from "../../lib/note-cache.ts";
 import { compareSchemeFolders } from "../../lib/scheme-sort.ts";
+import {
+  type LoadFolderChildren,
+  useFolderExpansions,
+} from "../../lib/use-folder-expansions.ts";
 import { DriveList, DriveRow } from "../ui/DriveList.tsx";
 import { FolderIcon, MarkdownIcon } from "../ui/icons.tsx";
 import { AccessScopeMeta } from "./AccessScopeMeta.tsx";
 import { FolderBreadcrumbs } from "./FolderBreadcrumbs.tsx";
-
-type LoadChildren = (
-  folderId: string,
-  options: { cursor: string | null; limit?: number },
-) => Promise<ApiResult<FolderChildrenResult>>;
 
 type Props = {
   notes: NoteSummary[];
@@ -56,7 +46,7 @@ type Props = {
   placeholder?: boolean;
   readonly?: boolean;
   listingIncomplete?: boolean;
-  loadChildren?: LoadChildren;
+  loadChildren?: LoadFolderChildren;
   onItemMenu: (event: MouseEvent, target: MenuTarget) => void;
   /** Enables drag & drop moves between rows when set. */
   onMove?: (source: TreeDragItem, destFolderId: string | null) => void;
@@ -123,140 +113,6 @@ function TreeStatusRow({
       </div>
     </li>
   );
-}
-
-function useFolderExpansions(
-  loadChildren: LoadChildren | undefined,
-  notes: NoteSummary[],
-  childrenFolders: FolderRecord[],
-) {
-  const [expansions, setExpansions] = useState<
-    ReadonlyMap<string, FolderExpansion>
-  >(new Map());
-  const expansionsRef = useRef(expansions);
-  const requestSeqRef = useRef(new Map<string, number>());
-  const updateExpansions = useCallback(
-    (
-      fn: (
-        current: ReadonlyMap<string, FolderExpansion>,
-      ) => ReadonlyMap<string, FolderExpansion>,
-    ) => {
-      expansionsRef.current = fn(expansionsRef.current);
-      setExpansions(expansionsRef.current);
-    },
-    [],
-  );
-
-  const requestExpansion = useCallback(
-    (
-      id: string,
-      request: ExpansionRequest,
-      cursor: string | null,
-      limit?: number,
-    ) => {
-      if (!loadChildren) {
-        return;
-      }
-      // A newer request (or collapse) for the same id wins: stale responses
-      // from earlier in-flight requests must not overwrite the pending state.
-      const seq = (requestSeqRef.current.get(id) ?? 0) + 1;
-      requestSeqRef.current.set(id, seq);
-      updateExpansions((current) =>
-        new Map(current).set(
-          id,
-          startFolderExpansion(request, current.get(id)),
-        ),
-      );
-      const settle = (expansion: FolderExpansion) => {
-        updateExpansions((current) =>
-          current.has(id) && requestSeqRef.current.get(id) === seq
-            ? new Map(current).set(id, expansion)
-            : current,
-        );
-      };
-      void loadChildren(id, { cursor, limit })
-        .then((result) => {
-          const previous = expansionsRef.current.get(id);
-          settle(
-            result.ok
-              ? resolveFolderExpansion(result.data, request, previous)
-              : failFolderExpansion(result.error, previous),
-          );
-        })
-        .catch(() => {
-          settle(
-            failFolderExpansion(
-              "読み込めませんでした。",
-              expansionsRef.current.get(id),
-            ),
-          );
-        });
-    },
-    [loadChildren, updateExpansions],
-  );
-
-  // Reloads replace notes/childrenFolders; revalidate expanded nodes in place
-  // so mutations (rename/delete/share) cannot leave phantom rows behind.
-  const lastListRef = useRef({ childrenFolders, notes });
-  useEffect(() => {
-    const previous = lastListRef.current;
-    lastListRef.current = { childrenFolders, notes };
-    if (
-      (previous.notes === notes &&
-        previous.childrenFolders === childrenFolders) ||
-      !loadChildren
-    ) {
-      return;
-    }
-    for (const [id, expansion] of expansionsRef.current) {
-      requestExpansion(id, "refresh", null, expansionRefreshLimit(expansion));
-    }
-  });
-
-  const toggle = useCallback(
-    (id: string) => {
-      if (expansionsRef.current.has(id)) {
-        requestSeqRef.current.set(id, (requestSeqRef.current.get(id) ?? 0) + 1);
-        updateExpansions((current) => {
-          const next = new Map(current);
-          next.delete(id);
-          return next;
-        });
-        return;
-      }
-      requestExpansion(id, "initial", null);
-    },
-    [requestExpansion, updateExpansions],
-  );
-
-  const loadMore = useCallback(
-    (id: string) => {
-      const expansion = expansionsRef.current.get(id);
-      if (!expansion?.nextCursor || expansion.pending) {
-        return;
-      }
-      requestExpansion(id, "more", expansion.nextCursor);
-    },
-    [requestExpansion],
-  );
-
-  const retry = useCallback(
-    (id: string) => {
-      const expansion = expansionsRef.current.get(id);
-      if (!expansion) {
-        return;
-      }
-      requestExpansion(
-        id,
-        expansion.entries.length === 0 ? "initial" : "refresh",
-        null,
-        expansionRefreshLimit(expansion),
-      );
-    },
-    [requestExpansion],
-  );
-
-  return { expansions, loadMore, retry, toggle };
 }
 
 type TreeContext = {

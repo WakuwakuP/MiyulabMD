@@ -44,7 +44,7 @@ import type { AppShellContext } from "../components/layout/AppShellContext.ts";
 import type { AccessDraft } from "../components/notes/AccessPanel.tsx";
 import { ArticleFrontmatterAlert } from "../components/notes/ArticleFrontmatterAlert.tsx";
 import { draftFromNote } from "../components/notes/access-draft.ts";
-import { FolderBreadcrumbs } from "../components/notes/FolderBreadcrumbs.tsx";
+import { NotePageFolderTree } from "../components/notes/NotePageFolderTree.tsx";
 import { ShareModal } from "../components/notes/ShareModal.tsx";
 import { HeaderButton } from "../components/ui/HeaderButton.tsx";
 import { ShareIcon } from "../components/ui/icons.tsx";
@@ -324,55 +324,58 @@ function EditorWorkspace({
   const showSource = viewMode === "split" || viewMode === "source";
   const showPreview = viewMode === "split" || viewMode === "preview";
   const showRich = viewMode === "rich";
-  const crumbs = note.crumbs ?? [];
   return (
     <section
-      className={cn("flex flex-col", usesInternalScroll && "h-full min-h-0")}
+      className={cn(
+        "relative flex min-h-0 flex-1 flex-col",
+        usesInternalScroll && "h-full",
+      )}
     >
-      <FolderBreadcrumbs
-        className="px-5 pt-3"
-        crumbs={crumbs}
-        readonly={true}
+      <NotePageFolderTree
+        note={note}
         showRootCrumb={isOwner}
+        viewerId={user?.id ?? null}
       />
       {saveError && <ErrorText className="px-5 py-4">{saveError}</ErrorText>}
       {articleSource && <ArticleFrontmatterAlert issues={articleIssues} />}
       {(showSource || showRich) && <TabIndentHint />}
-      <div className={editorGridClass(viewMode, usesInternalScroll, cn)}>
-        {showSource && (
-          <EditorSourcePane
-            awareness={awareness}
-            canEdit={canEdit}
-            focusLine={focusLine}
-            noteId={note.id}
-            onSplitScroll={onSplitScroll}
-            ready={ready}
-            splitScroll={splitScroll}
-            viewMode={viewMode}
-            yMarkdown={yMarkdown}
-          />
-        )}
-        {showPreview && (
-          <EditorPreviewPane
-            focusLine={focusLine}
-            imageContext={imageContext}
-            markdown={markdown}
-            onSplitScroll={onSplitScroll}
-            splitScroll={splitScroll}
-            taskNoteId={canManage ? note.id : undefined}
-            viewMode={viewMode}
-            wikiLinks={wikiLinks}
-          />
-        )}
-        {showRich && (
-          <EditorRichPane
-            awareness={awareness}
-            canEdit={canEdit}
-            noteId={note.id}
-            ready={ready}
-            yMarkdown={yMarkdown}
-          />
-        )}
+      <div className="relative min-h-0 flex-1">
+        <div className={editorGridClass(viewMode, usesInternalScroll, cn)}>
+          {showSource && (
+            <EditorSourcePane
+              awareness={awareness}
+              canEdit={canEdit}
+              focusLine={focusLine}
+              noteId={note.id}
+              onSplitScroll={onSplitScroll}
+              ready={ready}
+              splitScroll={splitScroll}
+              viewMode={viewMode}
+              yMarkdown={yMarkdown}
+            />
+          )}
+          {showPreview && (
+            <EditorPreviewPane
+              focusLine={focusLine}
+              imageContext={imageContext}
+              markdown={markdown}
+              onSplitScroll={onSplitScroll}
+              splitScroll={splitScroll}
+              taskNoteId={canManage ? note.id : undefined}
+              viewMode={viewMode}
+              wikiLinks={wikiLinks}
+            />
+          )}
+          {showRich && (
+            <EditorRichPane
+              awareness={awareness}
+              canEdit={canEdit}
+              noteId={note.id}
+              ready={ready}
+              yMarkdown={yMarkdown}
+            />
+          )}
+        </div>
       </div>
       <EditorShareDialog
         accessDraft={accessDraft}
@@ -1033,68 +1036,75 @@ export function EditorPage() {
   ]);
 
   return (
-    <EditorPageView
-      accessDraft={accessDraft}
-      loadError={loadError}
-      loading={loading}
-      note={note}
-      // preview 中の warmup セッション切断は編集不能を意味しないので
-      // バナーは編集モード時だけ出す。
-      paused={paused && viewMode !== "preview"}
-      unsentEdits={unsentEdits}
-      workspace={
-        currentReadState?.phase === "success" && note && accessDraft ? (
-          <EditorWorkspace
-            accessDraft={accessDraft}
-            articleIssues={articleIssues}
-            articleSource={articleSource}
-            awareness={awareness}
-            canEdit={bodyEditable}
-            canManage={canMutate}
-            focusLine={focusLine}
-            headingTitle={headingTitle}
-            historyOpen={historyOpen}
-            imageContext={currentReadState.result}
-            isOwner={flags.isOwner}
-            linksPanel={
-              linksOpen ? (
-                <LinksPanel
-                  error={noteLinks.error}
-                  links={noteLinks.data}
-                  loading={noteLinks.loading}
-                  onClose={() => setLinksOpen(false)}
-                />
-              ) : null
-            }
-            markdown={markdown}
-            note={note}
-            onCloseHistory={() => setHistoryOpen(false)}
-            onCloseShare={() => setShareOpen(false)}
-            onPersistAccess={(next) => {
-              void persistEditorAccess(note, next, {
-                canStart: canStartMutation,
-                isCurrent: () => viewScope?.isCurrent() === true,
-                setAccessDraft,
-                setNote,
-                setSaveError,
-              });
-            }}
-            onSplitScroll={(ratio) => {
-              applySplitScroll(ratio, splitScrollLock, setSplitScroll);
-            }}
-            ready={ready}
-            saveError={saveError}
-            shareOpen={shareOpen}
-            splitScroll={splitScroll}
-            user={user}
-            usesInternalScroll={usesInternalScroll}
-            viewMode={viewMode}
-            wikiLinks={wikiLinks}
-            yMarkdown={yMarkdown}
-          />
-        ) : null
-      }
-    />
+    <div
+      className={cn(
+        "flex min-h-0 w-full flex-1 flex-col",
+        usesInternalScroll && "h-full",
+      )}
+    >
+      <EditorPageView
+        accessDraft={accessDraft}
+        loadError={loadError}
+        loading={loading}
+        note={note}
+        // preview 中の warmup セッション切断は編集不能を意味しないので
+        // バナーは編集モード時だけ出す。
+        paused={paused && viewMode !== "preview"}
+        unsentEdits={unsentEdits}
+        workspace={
+          currentReadState?.phase === "success" && note && accessDraft ? (
+            <EditorWorkspace
+              accessDraft={accessDraft}
+              articleIssues={articleIssues}
+              articleSource={articleSource}
+              awareness={awareness}
+              canEdit={bodyEditable}
+              canManage={canMutate}
+              focusLine={focusLine}
+              headingTitle={headingTitle}
+              historyOpen={historyOpen}
+              imageContext={currentReadState.result}
+              isOwner={flags.isOwner}
+              linksPanel={
+                linksOpen ? (
+                  <LinksPanel
+                    error={noteLinks.error}
+                    links={noteLinks.data}
+                    loading={noteLinks.loading}
+                    onClose={() => setLinksOpen(false)}
+                  />
+                ) : null
+              }
+              markdown={markdown}
+              note={note}
+              onCloseHistory={() => setHistoryOpen(false)}
+              onCloseShare={() => setShareOpen(false)}
+              onPersistAccess={(next) => {
+                void persistEditorAccess(note, next, {
+                  canStart: canStartMutation,
+                  isCurrent: () => viewScope?.isCurrent() === true,
+                  setAccessDraft,
+                  setNote,
+                  setSaveError,
+                });
+              }}
+              onSplitScroll={(ratio) => {
+                applySplitScroll(ratio, splitScrollLock, setSplitScroll);
+              }}
+              ready={ready}
+              saveError={saveError}
+              shareOpen={shareOpen}
+              splitScroll={splitScroll}
+              user={user}
+              usesInternalScroll={usesInternalScroll}
+              viewMode={viewMode}
+              wikiLinks={wikiLinks}
+              yMarkdown={yMarkdown}
+            />
+          ) : null
+        }
+      />
+    </div>
   );
 }
 
