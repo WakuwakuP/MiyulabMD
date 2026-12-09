@@ -78,6 +78,7 @@
   padding-top: 0;
 }
 
+#ssr-preview .note-crumb-shell,
 [data-layout="editor"] .note-crumb-shell {
   padding-top: 0.75rem;
 }

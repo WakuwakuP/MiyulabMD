@@ -327,8 +327,8 @@ function EditorWorkspace({
   return (
     <section
       className={cn(
-        "relative flex min-h-0 flex-1 flex-col",
-        usesInternalScroll && "h-full",
+        "relative flex flex-col",
+        usesInternalScroll && "h-full min-h-0 flex-1",
       )}
     >
       <NotePageFolderTree
@@ -339,7 +339,7 @@ function EditorWorkspace({
       {saveError && <ErrorText className="px-5 py-4">{saveError}</ErrorText>}
       {articleSource && <ArticleFrontmatterAlert issues={articleIssues} />}
       {(showSource || showRich) && <TabIndentHint />}
-      <div className="relative min-h-0 flex-1">
+      <div className={cn("relative", usesInternalScroll && "min-h-0 flex-1")}>
         <div className={editorGridClass(viewMode, usesInternalScroll, cn)}>
           {showSource && (
             <EditorSourcePane
@@ -1038,8 +1038,8 @@ export function EditorPage() {
   return (
     <div
       className={cn(
-        "flex min-h-0 w-full flex-1 flex-col",
-        usesInternalScroll && "h-full",
+        "w-full",
+        usesInternalScroll && "flex h-full min-h-0 flex-1 flex-col",
       )}
     >
       <EditorPageView

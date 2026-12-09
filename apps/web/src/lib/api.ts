@@ -1248,8 +1248,13 @@ export async function fetchSharedDrives(): Promise<
 
 export async function fetchSharedDrive(
   id: string,
+  options: { signal?: AbortSignal; viewerId?: string | null } = {},
 ): Promise<ApiResult<SharedDriveSummary>> {
-  const res = await fetch(`/api/drives/${id}`, fetchOpts);
+  const res = await fetch(
+    `/api/drives/${id}`,
+    { ...fetchOpts, signal: options.signal },
+    options,
+  );
   if (!res.ok) {
     return { error: await parseError(res), ok: false, status: res.status };
   }

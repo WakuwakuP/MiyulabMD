@@ -279,6 +279,7 @@ function FolderPanel({
           key={JSON.stringify([viewerId, ownerId, folderId, anchor])}
           note={note}
           onClose={onClose}
+          viewerId={viewerId}
         />
       )}
     </aside>
@@ -292,13 +293,15 @@ function VisibleFolder({
   closeButton,
   note,
   onClose,
+  viewerId,
 }: {
   anchor: VisibleAnchor;
   closeButton: ReactNode;
   note: Note;
   onClose?: () => void;
+  viewerId: string | null;
 }) {
-  const root = useDriveRoot(anchor);
+  const root = useDriveRoot(anchor, viewerId);
   const heading =
     root.state.phase === "ready" ? folderHeading(root.state.page.folder) : null;
   return (
@@ -323,7 +326,12 @@ function VisibleFolder({
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto">
-        <FolderListing note={note} onClose={onClose} root={root} />
+        <FolderListing
+          note={note}
+          onClose={onClose}
+          root={root}
+          viewerId={viewerId}
+        />
       </div>
     </>
   );
@@ -348,10 +356,12 @@ function FolderListing({
   note,
   onClose,
   root: { state: root, reload, loadMore, pendingMore },
+  viewerId,
 }: {
   note: Note;
   onClose?: () => void;
   root: RootFolder;
+  viewerId: string | null;
 }) {
   if (root.phase === "loading") {
     return <p className="px-5 py-3 text-sm text-muted">読み込み中…</p>;
@@ -387,6 +397,7 @@ function FolderListing({
       page={root.page}
       pendingMore={pendingMore}
       rootId={root.page.rootId}
+      viewerId={viewerId}
     />
   );
 }
@@ -401,15 +412,16 @@ type RootState =
 
 async function resolveDriveRootId(
   anchor: VisibleAnchor,
+  viewerId: string | null,
 ): Promise<ApiResult<string>> {
   if (anchor.status === "visible-top") {
     return { data: anchor.folderId, ok: true };
   }
   if (anchor.status === "shared-drive") {
-    const drive = await fetchSharedDrive(anchor.driveId);
+    const drive = await fetchSharedDrive(anchor.driveId, { viewerId });
     return drive.ok ? { data: drive.data.rootFolderId, ok: true } : drive;
   }
-  const root = await fetchFolder();
+  const root = await fetchFolder(undefined, { viewerId });
   if (!root.ok) {
     return root;
   }
@@ -426,10 +438,11 @@ async function loadRootPage(
   anchor: VisibleAnchor,
   request: RootRequest,
   signal: AbortSignal,
+  viewerId: string | null,
 ): Promise<ApiResult<RootPage>> {
   const root =
     request.kind === "initial"
-      ? await resolveDriveRootId(anchor)
+      ? await resolveDriveRootId(anchor, viewerId)
       : { data: request.id, ok: true as const };
   if (!root.ok) {
     return root;
@@ -438,6 +451,7 @@ async function loadRootPage(
   const page = await fetchFolderChildren(root.data, {
     cursor: request.kind === "more" ? request.cursor : undefined,
     signal,
+    viewerId,
   });
   if (!page.ok) {
     return page;
@@ -449,7 +463,7 @@ async function loadRootPage(
   return { data: { ...page.data, entries, rootId: root.data }, ok: true };
 }
 
-function useDriveRoot(anchor: VisibleAnchor) {
+function useDriveRoot(anchor: VisibleAnchor, viewerId: string | null) {
   const [state, setState] = useState<RootState>({ phase: "loading" });
   const [request, setRequest] = useState<RootRequest | null>({
     kind: "initial",
@@ -474,11 +488,12 @@ function useDriveRoot(anchor: VisibleAnchor) {
         });
       }
     }
-    void loadRootPage(anchor, request, controller.signal).then(finish, () =>
-      finish({ error: "読み込めませんでした。", ok: false, status: 0 }),
+    void loadRootPage(anchor, request, controller.signal, viewerId).then(
+      finish,
+      () => finish({ error: "読み込めませんでした。", ok: false, status: 0 }),
     );
     return () => controller.abort();
-  }, [anchor, request]);
+  }, [anchor, request, viewerId]);
 
   function reload() {
     setState({ phase: "loading" });
@@ -509,9 +524,6 @@ function mergeEntries(
   ];
 }
 
-const loadChildren: LoadFolderChildren = (id, { cursor, limit }) =>
-  fetchFolderChildren(id, { cursor: cursor ?? undefined, limit });
-
 function SidebarEntries({
   note,
   page,
@@ -519,6 +531,7 @@ function SidebarEntries({
   onClose,
   onLoadMore,
   pendingMore,
+  viewerId,
 }: {
   note: Note;
   page: FolderChildrenResult;
@@ -526,7 +539,17 @@ function SidebarEntries({
   onClose?: () => void;
   onLoadMore: () => void;
   pendingMore: boolean;
+  viewerId: string | null;
 }) {
+  const loadChildren = useCallback<LoadFolderChildren>(
+    (id, { cursor, limit }) =>
+      fetchFolderChildren(id, {
+        cursor: cursor ?? undefined,
+        limit,
+        viewerId,
+      }),
+    [viewerId],
+  );
   const folders = useFolderExpansions(loadChildren);
   const { ensureExpanded } = folders;
   useEffect(() => {
@@ -689,6 +712,24 @@ function ExpansionBody({
 }) {
   const { loadMore, retry } = tree.folders;
   const pad = treeIndent(depth);
+  const status = expansionStatus(expansion, folderId, pad, loadMore, retry);
+  return (
+    <>
+      {expansion.entries.length > 0 && (
+        <TreeEntries depth={depth} entries={expansion.entries} tree={tree} />
+      )}
+      {status}
+    </>
+  );
+}
+
+function expansionStatus(
+  expansion: FolderExpansion,
+  folderId: string,
+  pad: { paddingLeft: string },
+  loadMore: (id: string) => void,
+  retry: (id: string) => void,
+) {
   if (expansion.error) {
     return (
       <li>
@@ -703,7 +744,7 @@ function ExpansionBody({
       </li>
     );
   }
-  if (expansion.pending && expansion.entries.length === 0) {
+  if (expansion.pending) {
     return (
       <li className="py-1.5 text-sm text-muted" style={pad}>
         読み込み中…
@@ -717,21 +758,19 @@ function ExpansionBody({
       </li>
     );
   }
+  if (!expansion.nextCursor) {
+    return null;
+  }
   return (
-    <>
-      <TreeEntries depth={depth} entries={expansion.entries} tree={tree} />
-      {expansion.nextCursor && (
-        <li>
-          <button
-            className="cursor-pointer border-0 bg-transparent py-1.5 text-left text-sm text-accent"
-            onClick={() => loadMore(folderId)}
-            style={pad}
-            type="button"
-          >
-            さらに表示
-          </button>
-        </li>
-      )}
-    </>
+    <li>
+      <button
+        className="cursor-pointer border-0 bg-transparent py-1.5 text-left text-sm text-accent"
+        onClick={() => loadMore(folderId)}
+        style={pad}
+        type="button"
+      >
+        さらに表示
+      </button>
+    </li>
   );
 }
