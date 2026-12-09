@@ -347,9 +347,19 @@ function EditorWorkspace({
         showRootCrumb={isOwner}
         viewerId={user?.id ?? null}
       />
-      {saveError && <ErrorText className="px-5 py-4">{saveError}</ErrorText>}
-      {articleSource && <ArticleFrontmatterAlert issues={articleIssues} />}
-      {(showSource || showRich) && <TabIndentHint />}
+      {saveError && (
+        <ErrorText className="note-rail-clear px-5 py-4">{saveError}</ErrorText>
+      )}
+      {articleSource && (
+        <div className="note-rail-clear">
+          <ArticleFrontmatterAlert issues={articleIssues} />
+        </div>
+      )}
+      {(showSource || showRich) && (
+        <div className="note-rail-clear">
+          <TabIndentHint />
+        </div>
+      )}
       <div className={editorSurfaceClass(viewMode, usesInternalScroll)}>
         <div className={editorGridClass(viewMode, usesInternalScroll, cn)}>
           {showSource && (

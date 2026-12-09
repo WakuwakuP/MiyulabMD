@@ -85,7 +85,8 @@
 
 /* The rail sits in the gutter of the 46rem column. Source and split
    fill that gutter, so keep their surface clear. Rich stays centered. */
-[data-note-tree-rail] .note-editor-surface {
+[data-note-tree-rail] .note-editor-surface,
+[data-note-tree-rail] .note-rail-clear {
   padding-left: max(0px, calc((100% - 46rem) / 2));
 }
 
