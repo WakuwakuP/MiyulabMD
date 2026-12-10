@@ -133,9 +133,9 @@ const snapshotSql = `json_object(
     'scheme', f.scheme, 'scheme_id', f.scheme_id, 'scheme_title', f.scheme_title,
     'scheme_root', f.scheme_root, 'medallion_set_id', f.medallion_set_id, 'medallion_layer', f.medallion_layer,
     'owner_kind', f.owner_kind),
-  'policy', (SELECT json_object('owner_id', p.owner_id, 'folder', p.folder,
+  'policy', json((SELECT json_object('owner_id', p.owner_id, 'folder', p.folder,
     'read_scope', p.read_scope, 'write_scope', p.write_scope, 'updated_at', p.updated_at)
-    FROM folder_policies p WHERE p.owner_id = f.owner_id AND p.folder = f.folder),
+    FROM folder_policies p WHERE p.owner_id = f.owner_id AND p.folder = f.folder)),
   'grants', json((SELECT json_group_array(json_object('id', g.id, 'owner_id', g.owner_id,
     'target_kind', g.target_kind, 'target_key', g.target_key, 'email', g.email, 'user_id', g.user_id,
     'can_write', g.can_write, 'created_at', g.created_at)) FROM access_grants g
