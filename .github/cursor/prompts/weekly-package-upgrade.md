@@ -15,7 +15,17 @@ share a version line). Keep `pnpm.overrides` in sync when a pin changes.
 Take special care with framework, compiler, linter, and major-version changes.
 Do not force an incompatible major upgrade just because it is newer.
 
-After each package group, run `pnpm check:fix` if needed, then verify with:
+Use the same read-only whole-workspace checks as the independent verification
+job. Do not run `pnpm check:fix`, repository-wide write-mode formatters,
+dependency migration generators, or deployment scripts. Start with dependency
+version edits in the affected manifests and refresh `pnpm-lock.yaml` with pnpm.
+If an update conflicts with a protected workflow, agent instructions,
+deployment scripts or the current package-manager configuration, omit that
+group and retain the successful independent groups. Do not edit protected files
+to make an update pass.
+
+If needed, make a compatibility edit only to the affected application code.
+After each package group, verify with:
 
 1. `pnpm check`
 2. `pnpm typecheck`
